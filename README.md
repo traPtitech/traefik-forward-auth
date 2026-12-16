@@ -484,6 +484,8 @@ rule:
 
 ### Operation Modes
 
+In both modes, the `auth` action starts a login only for a request that may be a page navigation. A request without an auth cookie whose `Sec-Fetch-Mode` is present and other than `navigate` (e.g. `fetch` from a page) is answered with `401 Unauthorized` and sets no CSRF cookie, because it cannot complete the login. A request without `Sec-Fetch-Mode` (e.g. over plain http, where browsers do not send it) is redirected to log in.
+
 #### Overlay Mode
 
 Overlay is the default operation mode, in this mode the authorisation endpoint is overlaid onto any domain. By default the `/_oauth` path is used, this can be customised using the `callback-path` option.
