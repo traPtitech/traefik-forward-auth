@@ -180,6 +180,9 @@ func (s *Server) authHandler(providerName, rule string, soft bool, authPred auth
 		userinfo := GetUserinfoFromCookie(r)
 		if userinfo == nil {
 			switch {
+			case !soft && declaresNonNavigation(r):
+				// A login started from a fetch cannot complete, and its nonce cookie would stay until it expires.
+				unauthorized(w)
 			case !soft:
 				s.startLogin(logger, w, r, p, currentUrl(r), false)
 			case hasProbeCookie(r) || !isPageNavigation(r):

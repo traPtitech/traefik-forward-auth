@@ -293,6 +293,47 @@ func TestSoftAuthProbe(t *testing.T) {
 	})
 }
 
+// Background polling with an expired host token left one nonce cookie per request,
+// until the browser's cookie limit for the site evicted cookies of other hosts.
+func TestHardAuthNonNavigation(t *testing.T) {
+	initAuthHostTestConfig(t)
+
+	for _, mode := range []string{"cors", "no-cors", "same-origin", "websocket"} {
+		t.Run("Sec-Fetch-Mode "+mode+" is rejected without a nonce cookie", func(t *testing.T) {
+			r := newHTTPRequest("GET", "https://app.example.com/api")
+			r.Header.Set("Sec-Fetch-Mode", mode)
+			res := doRequestWithCookies(r)
+			assert.Equal(t, 401, res.StatusCode)
+			assert.Nil(t, findResponseCookieWithPrefix(res, "__Host-_forward_auth_csrf_"))
+		})
+	}
+
+	redirected := map[string]*http.Request{
+		"request without Sec-Fetch-Mode": newHTTPRequest("GET", "https://app.example.com/page"),
+		"iframe navigation": func() *http.Request {
+			r := newNavigationRequest("https://app.example.com/page")
+			r.Header.Set("Sec-Fetch-Dest", "iframe")
+			return r
+		}(),
+		"POST navigation": func() *http.Request {
+			r := newNavigationRequest("https://app.example.com/form")
+			r.Method = "POST"
+			r.Header.Set("X-Forwarded-Method", "POST")
+			return r
+		}(),
+	}
+	for name, r := range redirected {
+		t.Run(name+" is redirected to login", func(t *testing.T) {
+			res := doRequestWithCookies(r)
+			require.Equal(t, 307, res.StatusCode)
+			loc, err := res.Location()
+			require.NoError(t, err)
+			assert.Equal(t, "auth.example.com", loc.Host)
+			assert.NotNil(t, findResponseCookieWithPrefix(res, "__Host-_forward_auth_csrf_"))
+		})
+	}
+}
+
 func TestBuiltinPathsTakePrecedenceOverRules(t *testing.T) {
 	initAuthHostTestConfig(t)
 	config.Rules["hard"] = &Rule{Action: "auth", RouteRule: "Header(`X-Forward-Auth-Type`, `hard`)", AuthRule: "True()"}

@@ -153,6 +153,14 @@ func isPageNavigation(r *http.Request) bool {
 		r.Header.Get("Sec-Fetch-Dest") == "document"
 }
 
+// declaresNonNavigation reports whether the browser declares that r is not a page navigation.
+// It is false when Sec-Fetch-Mode is absent, as on plain http or from clients that do not send it,
+// because then r may still be a navigation.
+func declaresNonNavigation(r *http.Request) bool {
+	mode := r.Header.Get("Sec-Fetch-Mode")
+	return mode != "" && mode != "navigate"
+}
+
 // Cookie methods
 
 func cookieName(name string) string {
